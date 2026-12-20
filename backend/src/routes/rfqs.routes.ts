@@ -9,6 +9,7 @@ import { captureLocation } from '../middleware/location.js';
 import { logActivity } from '../lib/activity.js';
 import { emitRfqUpdated } from '../lib/socket.js';
 import { storeUploadedFile, deleteUploadedFile, serveUploadedFile } from '../lib/storage.js';
+import { notifyManagersOfNewRfq, notifyRepresentativeOfRfqUpdate } from '../services/rfqMailer.service.js';
 
 const router = Router();
 
@@ -309,6 +310,14 @@ router.post(
     } catch (error) {
       console.warn('[rfq] submitted but activity logging failed:', error);
     }
+    if (req.user.role === 'REPRESENTATIVE') {
+      notifyManagersOfNewRfq({
+        rfqId: rfq.id,
+        serialNumber: rfq.serialNumber,
+        representativeName: req.user.name,
+        clientName: rfq.clientName,
+      });
+    }
     res.status(201).json(rfq);
   },
 );
@@ -434,7 +443,10 @@ router.patch(
     const parsed = priceSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'invalid_input', details: parsed.error.flatten() });
 
-    const rfq = await prisma.rfq.findFirst({ where: { id: String(req.params.id) } });
+    const rfq = await prisma.rfq.findFirst({
+      where: { id: String(req.params.id) },
+      include: { user: { select: { email: true } } },
+    });
     if (!rfq) return res.status(404).json({ error: 'not_found' });
 
     const currency = parsed.data.currency;
@@ -475,6 +487,22 @@ router.patch(
         data,
         include: rfqInclude,
       });
+      const shouldNotify = hasTotal && (
+        rfq.pricingStatus !== 'PRICED'
+        || Number(rfq.price) !== Number(totalAmount.toFixed(2))
+        || (currency != null && currency !== rfq.currency)
+      );
+      if (shouldNotify) {
+        notifyRepresentativeOfRfqUpdate({
+          rfqId: rfq.id,
+          serialNumber: rfq.serialNumber,
+          representativeEmail: rfq.user.email,
+          updateType: 'pricing',
+          value: updated.price?.toString() ?? updated.totalAmount?.toString() ?? '',
+          currency: updated.currency,
+          eventId: updated.updatedAt.toISOString(),
+        });
+      }
       await logActivity(req.user.id, 'rfq.price', { rfqId: rfq.id, clientName: rfq.clientName, price: updated.price?.toString() ?? null, totalAmount: updated.totalAmount?.toString() ?? null }, req.user.name);
       return res.json(updated);
     }
@@ -499,6 +527,22 @@ router.patch(
       data,
       include: rfqInclude,
     });
+    const shouldNotify = hasPrice && (
+      rfq.pricingStatus !== 'PRICED'
+      || Number(rfq.price) !== Number(String(price))
+      || (currency != null && currency !== rfq.currency)
+    );
+    if (shouldNotify) {
+      notifyRepresentativeOfRfqUpdate({
+        rfqId: rfq.id,
+        serialNumber: rfq.serialNumber,
+        representativeEmail: rfq.user.email,
+        updateType: 'pricing',
+        value: updated.price?.toString() ?? '',
+        currency: updated.currency,
+        eventId: updated.updatedAt.toISOString(),
+      });
+    }
     await logActivity(req.user.id, 'rfq.price', { rfqId: rfq.id, clientName: rfq.clientName, price: updated.price?.toString() ?? null }, req.user.name);
     res.json(updated);
   },
@@ -576,12 +620,28 @@ router.post(
     const text = parsed.data.text.trim();
     if (!text) return res.status(400).json({ error: 'invalid_input' });
 
-    const rfq = await prisma.rfq.findFirst({ where: { id: String(req.params.id) }, select: { id: true, userId: true } });
+    const rfq = await prisma.rfq.findFirst({
+      where: { id: String(req.params.id) },
+      select: {
+        id: true,
+        userId: true,
+        serialNumber: true,
+        user: { select: { email: true } },
+      },
+    });
     if (!rfq) return res.status(404).json({ error: 'not_found' });
 
     const comment = await prisma.rfqComment.create({
       data: { rfqId: rfq.id, authorId: req.user.id, text },
       include: { author: { select: { id: true, name: true, role: true } } },
+    });
+    notifyRepresentativeOfRfqUpdate({
+      rfqId: rfq.id,
+      serialNumber: rfq.serialNumber,
+      representativeEmail: rfq.user.email,
+      updateType: 'reply',
+      value: comment.text,
+      eventId: comment.id,
     });
 
     // بث الطلب المحدّث كاملاً حتى يتحدّث عرض المندوب لحظياً (المتطلب: تحديث/إضافة التعليقات)
