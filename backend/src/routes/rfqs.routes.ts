@@ -134,6 +134,34 @@ const rfqInclude = Prisma.validator<Prisma.RfqInclude>()({
   },
 });
 
+const rfqCreateInclude = Prisma.validator<Prisma.RfqInclude>()({
+  ...rfqInclude,
+  user: { select: { id: true, name: true, phone: true, email: true, isActive: true } },
+});
+
+type RfqNotificationOwner = {
+  id: string;
+  serialNumber: string;
+  user: { email: string | null; isActive: boolean };
+};
+
+function logRfqNotification(
+  eventType: string,
+  rfq: RfqNotificationOwner,
+  action: 'invoke' | 'skip',
+  reason?: string,
+): void {
+  console.info('[rfq-notification]', {
+    eventType,
+    rfqId: rfq.id,
+    serialNumber: rfq.serialNumber,
+    action,
+    reason,
+    recipientEmailPresent: Boolean(rfq.user.email?.trim()),
+    representativeIsActive: rfq.user.isActive,
+  });
+}
+
 const commentSchema = z.object({ text: z.string().min(1).max(2000) });
 
 // قائمة طلبات التسعير: المندوب يرى طلباته، المدير يرى الكل مع فلاتر repId/date
@@ -217,7 +245,7 @@ router.post(
       });
     }
 
-    let rfq: Awaited<ReturnType<typeof prisma.rfq.create>> | null = null;
+    let rfq: Prisma.RfqGetPayload<{ include: typeof rfqCreateInclude }> | null = null;
     try {
     const isCustomer = req.user.role === 'CUSTOMER';
     let customer: { assignedSalespersonId: string | null; name: string; companyName: string | null; contactPerson: string | null; phone: string } | null = null;
@@ -278,7 +306,7 @@ router.post(
         workOrderDate: toDate(parsed.data.workOrderDate),
             paymentTerms: parsed.data.paymentTerms,
           },
-          include: rfqInclude,
+          include: rfqCreateInclude,
         });
         break;
       } catch (error) {
@@ -311,14 +339,28 @@ router.post(
       console.warn('[rfq] submitted but activity logging failed:', error);
     }
     if (req.user.role === 'REPRESENTATIVE') {
+      logRfqNotification('new-rfq', rfq, 'invoke');
       notifyManagersOfNewRfq({
         rfqId: rfq.id,
         serialNumber: rfq.serialNumber,
-        representativeName: req.user.name,
+        representativeName: rfq.user.name,
+        representativeEmail: rfq.user.email,
+        representativeIsActive: rfq.user.isActive,
         clientName: rfq.clientName,
       });
+    } else {
+      console.info('[rfq-notification]', {
+        eventType: 'new-rfq',
+        rfqId: rfq.id,
+        serialNumber: rfq.serialNumber,
+        action: 'skip',
+        reason: 'creator_is_not_representative',
+      });
     }
-    res.status(201).json(rfq);
+    res.status(201).json({
+      ...rfq,
+      user: { id: rfq.user.id, name: rfq.user.name, phone: rfq.user.phone },
+    });
   },
 );
 
@@ -445,7 +487,7 @@ router.patch(
 
     const rfq = await prisma.rfq.findFirst({
       where: { id: String(req.params.id) },
-      include: { user: { select: { email: true } } },
+      include: { user: { select: { email: true, isActive: true } } },
     });
     if (!rfq) return res.status(404).json({ error: 'not_found' });
 
@@ -493,15 +535,19 @@ router.patch(
         || (currency != null && currency !== rfq.currency)
       );
       if (shouldNotify) {
+        logRfqNotification('rfq-pricing', rfq, 'invoke');
         notifyRepresentativeOfRfqUpdate({
           rfqId: rfq.id,
           serialNumber: rfq.serialNumber,
           representativeEmail: rfq.user.email,
+          representativeIsActive: rfq.user.isActive,
           updateType: 'pricing',
           value: updated.price?.toString() ?? updated.totalAmount?.toString() ?? '',
           currency: updated.currency,
           eventId: updated.updatedAt.toISOString(),
         });
+      } else {
+        logRfqNotification('rfq-pricing', rfq, 'skip', hasTotal ? 'price_unchanged' : 'no_price_set');
       }
       await logActivity(req.user.id, 'rfq.price', { rfqId: rfq.id, clientName: rfq.clientName, price: updated.price?.toString() ?? null, totalAmount: updated.totalAmount?.toString() ?? null }, req.user.name);
       return res.json(updated);
@@ -533,15 +579,19 @@ router.patch(
       || (currency != null && currency !== rfq.currency)
     );
     if (shouldNotify) {
+      logRfqNotification('rfq-pricing', rfq, 'invoke');
       notifyRepresentativeOfRfqUpdate({
         rfqId: rfq.id,
         serialNumber: rfq.serialNumber,
         representativeEmail: rfq.user.email,
+        representativeIsActive: rfq.user.isActive,
         updateType: 'pricing',
         value: updated.price?.toString() ?? '',
         currency: updated.currency,
         eventId: updated.updatedAt.toISOString(),
       });
+    } else {
+      logRfqNotification('rfq-pricing', rfq, 'skip', hasPrice ? 'price_unchanged' : 'no_price_set');
     }
     await logActivity(req.user.id, 'rfq.price', { rfqId: rfq.id, clientName: rfq.clientName, price: updated.price?.toString() ?? null }, req.user.name);
     res.json(updated);
@@ -626,7 +676,7 @@ router.post(
         id: true,
         userId: true,
         serialNumber: true,
-        user: { select: { email: true } },
+        user: { select: { email: true, isActive: true } },
       },
     });
     if (!rfq) return res.status(404).json({ error: 'not_found' });
@@ -635,10 +685,12 @@ router.post(
       data: { rfqId: rfq.id, authorId: req.user.id, text },
       include: { author: { select: { id: true, name: true, role: true } } },
     });
+    logRfqNotification('rfq-reply', rfq, 'invoke');
     notifyRepresentativeOfRfqUpdate({
       rfqId: rfq.id,
       serialNumber: rfq.serialNumber,
       representativeEmail: rfq.user.email,
+      representativeIsActive: rfq.user.isActive,
       updateType: 'reply',
       value: comment.text,
       eventId: comment.id,
