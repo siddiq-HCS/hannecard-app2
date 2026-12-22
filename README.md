@@ -36,12 +36,19 @@ npx expo start
 
 ### إشعارات البريد لطلبات RFQ
 
-أضف المتغيرات التالية إلى إعدادات بيئة الـ backend لإرسال الإشعارات عبر Resend:
+أضف إعدادات SMTP التالية إلى بيئة الـ backend لإرسال إشعارات RFQ عبر Gmail SMTP:
 
-- `RESEND_API_KEY`: مفتاح Resend.
+- `SMTP_HOST`: خادم SMTP، عادةً `smtp.gmail.com`.
+- `SMTP_PORT`: منفذ SMTP؛ الافتراضي `465` مع TLS مباشر.
+- `SMTP_USER` و`SMTP_PASS`: بيانات حساب Gmail، استخدم كلمة مرور تطبيق Google.
+- `MAIL_FROM`: اسم/عنوان المرسل؛ افتراضياً `FROM_EMAIL` ثم `SMTP_USER`.
+- `MAIL_REPLY_TO`: عنوان الرد؛ الافتراضي `siddiq@hannecardsaudi.com`.
 - `MANAGER_EMAIL`: بريد المدير أو عدة عناوين مفصولة بفواصل.
-- `FROM_EMAIL`: عنوان إرسال موثّق لدى Resend.
+- `RESEND_API_KEY`: اختياري، يستخدم كمسار احتياطي عند عدم اكتمال إعداد SMTP.
+- `FROM_EMAIL`: عنوان المرسل الاحتياطي لـ Resend، كما يدخل في ترتيب fallback لـ`MAIL_FROM`.
 - `APP_URL`: عنوان واجهة الويب لإضافة رابط مراجعة الطلب.
+
+بعد إضافة نموذج سجل الإشعارات لأول مرة، طبّق ترحيلات Prisma على قاعدة البيانات باستخدام `npm run db:deploy` من مجلد `backend`.
 
 ## حسابات تجريبية (بعد seed)
 

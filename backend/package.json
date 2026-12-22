@@ -25,6 +25,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
+    "arabic-reshaper": "^1.1.0",
     "bcryptjs": "^3.0.2",
     "bidi-js": "^1.0.3",
     "cors": "^2.8.5",
@@ -33,9 +34,9 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
     "node-cron": "^4.2.1",
+    "nodemailer": "^10.6.10",
     "pdfkit": "^0.19.1",
     "qrcode": "^1.5.4",
-    "arabic-reshaper": "^1.1.0",
     "socket.io": "^4.8.1",
     "zod": "^4.1.5"
   },
@@ -46,6 +47,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.0.0",
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.0",
     "@types/qrcode": "^1.5.5",
     "prisma": "^7.9.1",

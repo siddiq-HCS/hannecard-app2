@@ -19,7 +19,20 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false
-      # Required for RFQ email notifications; MANAGER_EMAIL accepts comma-separated addresses.
+      # SMTP is the primary RFQ email provider; use a Gmail App Password for SMTP_PASS.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_REPLY_TO
+        value: siddiq@hannecardsaudi.com
+      # Optional fallback if SMTP settings are incomplete; MANAGER_EMAIL accepts comma-separated addresses.
       - key: RESEND_API_KEY
         sync: false
       - key: MANAGER_EMAIL

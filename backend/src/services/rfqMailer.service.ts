@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import nodemailer from 'nodemailer';
 import { config } from '../config.js';
+import { prisma } from '../lib/prisma.js';
 
 type MailMessage = {
   to: string[];
@@ -8,6 +10,13 @@ type MailMessage = {
   text: string;
   idempotencyKey: string;
   eventType: string;
+  rfqId: string;
+  preflightErrors?: string[];
+};
+
+type DeliveryResult = {
+  provider: 'smtp' | 'resend';
+  providerId: string | null;
 };
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -33,8 +42,25 @@ function maskedRecipients(recipients: string[]): string[] {
   return recipients.map(maskEmail);
 }
 
+function sanitizeErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, maskEmail);
+}
+
 function idempotencyKey(value: string): string {
   return `rfq-${createHash('sha256').update(value).digest('hex')}`;
+}
+
+function cleanHeader(value: string | undefined): string {
+  return (value ?? '').replace(/[\r\n]/g, '').trim();
+}
+
+function getMailFrom(): string {
+  return cleanHeader(config.mailFrom) || cleanHeader(config.fromEmail) || cleanHeader(config.smtpUser);
+}
+
+function getReplyTo(): string {
+  return cleanHeader(config.mailReplyTo) || 'siddiq@hannecardsaudi.com';
 }
 
 function getManagerEmails(): string[] {
@@ -63,21 +89,54 @@ function getReviewUrl(): string | null {
   }
 }
 
-async function sendEmail(message: MailMessage): Promise<void> {
-  const resendApiKey = config.resendApiKey?.trim();
-  const fromEmail = config.fromEmail?.trim();
-  const missingConfig = [
-    !resendApiKey ? 'RESEND_API_KEY' : null,
-    !fromEmail ? 'FROM_EMAIL' : null,
+function getSmtpMissingConfig(): string[] {
+  return [
+    !config.smtpHost?.trim() ? 'SMTP_HOST' : null,
+    !config.smtpUser?.trim() ? 'SMTP_USER' : null,
+    !config.smtpPass ? 'SMTP_PASS' : null,
+    !getMailFrom() ? 'MAIL_FROM/FROM_EMAIL/SMTP_USER' : null,
   ].filter((value): value is string => value !== null);
-  if (missingConfig.length > 0) {
-    console.warn('[rfq-mailer] Email skipped.', {
-      eventType: message.eventType,
-      recipients: maskedRecipients(message.to),
-      reason: 'missing_configuration',
-      missing: missingConfig,
+}
+
+async function sendEmail(message: MailMessage): Promise<DeliveryResult> {
+  const smtpMissingConfig = getSmtpMissingConfig();
+  const from = getMailFrom();
+  const replyTo = getReplyTo();
+  const invalidRecipients = message.to.filter((recipient) => !emailPattern.test(recipient));
+  const errors = [
+    ...(message.preflightErrors ?? []),
+    ...(message.to.length === 0 ? ['no_valid_recipient'] : []),
+    ...(invalidRecipients.length > 0 ? ['invalid_recipient_email'] : []),
+  ];
+  if (errors.length > 0) throw new Error(errors.join(', '));
+
+  const mailOptions = {
+    from,
+    to: message.to,
+    replyTo,
+    subject: message.subject.replace(/[\r\n]/g, ' '),
+    html: message.html,
+    text: message.text,
+  };
+
+  if (smtpMissingConfig.length === 0) {
+    const port = config.smtpPort;
+    const transporter = nodemailer.createTransport({
+      host: config.smtpHost,
+      port,
+      secure: port === 465,
+      auth: { user: config.smtpUser, pass: config.smtpPass },
     });
-    return;
+    const result = await transporter.sendMail(mailOptions);
+    return { provider: 'smtp', providerId: result.messageId || null };
+  }
+
+  const resendApiKey = config.resendApiKey?.trim();
+  if (!resendApiKey) {
+    throw new Error(`SMTP configuration incomplete (${smtpMissingConfig.join(', ')}) and RESEND_API_KEY is not configured.`);
+  }
+  if (!from) {
+    throw new Error(`SMTP configuration incomplete (${smtpMissingConfig.join(', ')}) and no sender is configured for Resend fallback.`);
   }
 
   const response = await fetch('https://api.resend.com/emails', {
@@ -88,31 +147,104 @@ async function sendEmail(message: MailMessage): Promise<void> {
       'Idempotency-Key': idempotencyKey(message.idempotencyKey),
     },
     body: JSON.stringify({
-      from: fromEmail,
+      from,
       to: message.to,
-      subject: message.subject.replace(/[\r\n]/g, ' '),
+      reply_to: replyTo,
+      subject: mailOptions.subject,
       html: message.html,
       text: message.text,
     }),
     signal: AbortSignal.timeout(10_000),
   });
-
   if (!response.ok) {
-    throw new Error(`Resend returned HTTP ${response.status} ${response.statusText}.`);
+    throw new Error(`Resend fallback returned HTTP ${response.status} ${response.statusText}.`);
   }
-  console.info('[rfq-mailer] Email accepted by Resend.', {
-    eventType: message.eventType,
-    recipients: maskedRecipients(message.to),
-    status: response.status,
+
+  const result = await response.json() as { id?: string };
+  return { provider: 'resend', providerId: result.id ?? null };
+}
+
+async function createPendingNotificationLog(message: MailMessage): Promise<string | null> {
+  try {
+    const recipients = maskedRecipients(message.to);
+    const log = await prisma.notificationLog.create({
+      data: {
+        eventType: message.eventType,
+        rfqId: message.rfqId,
+        recipient: recipients.length > 0 ? recipients.join(', ') : '[no-valid-recipient]',
+      },
+      select: { id: true },
+    });
+    return log.id;
+  } catch (error) {
+    console.error('[rfq-mailer] Failed to create pending notification log.', {
+      eventType: message.eventType,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+async function updateNotificationLog(
+  logId: string | null,
+  status: 'SENT' | 'FAILED',
+  providerId: string | null,
+  errorMessage: string | null,
+): Promise<void> {
+  if (!logId) return;
+  await prisma.notificationLog.update({
+    where: { id: logId },
+    data: {
+      status,
+      providerId,
+      errorMessage,
+    },
   });
 }
 
-function dispatchEmail(message: MailMessage, eventName: string): void {
-  void sendEmail(message).catch((error: unknown) => {
-    console.error('[rfq-mailer] Email delivery failed.', {
-      eventType: eventName,
+function dispatchEmail(message: MailMessage): void {
+  void (async () => {
+    const logId = await createPendingNotificationLog(message);
+    let delivery: DeliveryResult;
+    try {
+      delivery = await sendEmail(message);
+    } catch (error) {
+      const errorMessage = sanitizeErrorMessage(error);
+      console.error('[rfq-mailer] Email delivery failed.', {
+        eventType: message.eventType,
+        recipients: maskedRecipients(message.to),
+        reason: errorMessage,
+      });
+      try {
+        await updateNotificationLog(logId, 'FAILED', null, errorMessage);
+      } catch (logError) {
+        console.error('[rfq-mailer] Failed to persist failed notification log.', sanitizeErrorMessage(logError));
+      }
+      return;
+    }
+
+    try {
+      await updateNotificationLog(logId, 'SENT', delivery.providerId, null);
+    } catch (error) {
+      console.error('[rfq-mailer] Email sent but success log could not be persisted.', {
+        eventType: message.eventType,
+        provider: delivery.provider,
+        providerId: delivery.providerId,
+        reason: sanitizeErrorMessage(error),
+      });
+    }
+    console.info('[rfq-mailer] Email accepted by provider.', {
+      eventType: message.eventType,
+      provider: delivery.provider,
+      providerId: delivery.providerId,
       recipients: maskedRecipients(message.to),
-      reason: error instanceof Error ? error.message : String(error),
+      status: 'SENT',
+    });
+  })().catch((error: unknown) => {
+    console.error('[rfq-mailer] Unexpected notification processing failure.', {
+      eventType: message.eventType,
+      recipients: maskedRecipients(message.to),
+      reason: sanitizeErrorMessage(error),
     });
   });
 }
@@ -126,24 +258,6 @@ export function notifyManagersOfNewRfq(details: {
   clientName: string;
 }): void {
   const to = getManagerEmails();
-  if (to.length === 0) {
-    console.warn('[rfq-mailer] Email skipped.', {
-      eventType: 'new-rfq',
-      recipients: [],
-      reason: 'no_valid_manager_email',
-      missingConfiguration: [
-        !config.managerEmail?.trim() ? 'MANAGER_EMAIL' : null,
-        !config.resendApiKey?.trim() ? 'RESEND_API_KEY' : null,
-        !config.fromEmail?.trim() ? 'FROM_EMAIL' : null,
-      ].filter((value): value is string => value !== null),
-      representativeEmail: details.representativeEmail
-        ? maskEmail(details.representativeEmail)
-        : '[missing-email]',
-      representativeIsActive: details.representativeIsActive,
-    });
-    return;
-  }
-
   console.info('[rfq-mailer] Preparing manager notification.', {
     eventType: 'new-rfq',
     recipients: maskedRecipients(to),
@@ -173,7 +287,9 @@ export function notifyManagersOfNewRfq(details: {
     text: `تم استلام طلب تسعير جديد\n${textFields}${reviewUrl ? `\nرابط المراجعة: ${reviewUrl}` : ''}`,
     idempotencyKey: `created:${details.rfqId}`,
     eventType: 'new-rfq',
-  }, 'new RFQ');
+    rfqId: details.rfqId,
+    ...(to.length === 0 ? { preflightErrors: ['no_valid_manager_email'] } : {}),
+  });
 }
 
 export function notifyRepresentativeOfRfqUpdate(details: {
@@ -192,14 +308,6 @@ export function notifyRepresentativeOfRfqUpdate(details: {
   if (!details.representativeIsActive) skipReasons.push('representative_inactive');
   if (!to) skipReasons.push('missing_representative_email');
   else if (!emailPattern.test(to)) skipReasons.push('invalid_representative_email');
-  if (skipReasons.length > 0) {
-    console.warn('[rfq-mailer] Email skipped.', {
-      eventType,
-      recipients: to ? [maskEmail(to)] : ['[missing-email]'],
-      reasons: skipReasons,
-    });
-    return;
-  }
 
   // Prisma User has no email verification field; delivery requires only a valid email and an active owner.
   const isPricing = details.updateType === 'pricing';
@@ -217,5 +325,7 @@ export function notifyRepresentativeOfRfqUpdate(details: {
     text: `تحديث على طلب التسعير\nنوع التحديث: ${updateLabel}\nرقم الطلب: ${details.serialNumber}\nالتفاصيل: ${updateValue}`,
     idempotencyKey: `${details.updateType}:${details.rfqId}:${details.eventId}`,
     eventType,
-  }, eventType);
+    rfqId: details.rfqId,
+    ...(skipReasons.length > 0 ? { preflightErrors: skipReasons } : {}),
+  });
 }

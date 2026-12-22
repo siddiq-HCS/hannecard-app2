@@ -751,6 +751,28 @@ enum SyncEntityType {
   VISIT
 }
 
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model NotificationLog {
+  id           String             @id @default(cuid())
+  eventType    String
+  rfqId        String?
+  recipient    String
+  status       NotificationStatus @default(PENDING)
+  providerId   String?
+  errorMessage String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([rfqId, createdAt])
+  @@index([status, createdAt])
+  @@map("notification_logs")
+}
+
 model SyncQueue {
   id         String         @id @default(cuid())
   deviceId   String
