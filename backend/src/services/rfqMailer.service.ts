@@ -238,6 +238,7 @@ function dispatchEmail(message: MailMessage): void {
       provider: delivery.provider,
       providerId: delivery.providerId,
       recipients: maskedRecipients(message.to),
+      replyTo: getReplyTo(),
       status: 'SENT',
     });
   })().catch((error: unknown) => {
