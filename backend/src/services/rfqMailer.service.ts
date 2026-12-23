@@ -131,13 +131,22 @@ async function sendEmail(message: MailMessage): Promise<DeliveryResult> {
     return { provider: 'smtp', providerId: result.messageId || null };
   }
 
-  const resendApiKey = config.resendApiKey?.trim();
-  if (!resendApiKey) {
+  if (!config.resendApiKey?.trim()) {
     throw new Error(`SMTP configuration incomplete (${smtpMissingConfig.join(', ')}) and RESEND_API_KEY is not configured.`);
   }
-  if (!from) {
-    throw new Error(`SMTP configuration incomplete (${smtpMissingConfig.join(', ')}) and no sender is configured for Resend fallback.`);
+  return sendWithResend(message);
+}
+
+async function sendWithResend(message: MailMessage): Promise<DeliveryResult> {
+  const resendApiKey = config.resendApiKey?.trim();
+  if (!resendApiKey) {
+    throw new Error('RESEND_API_KEY is not configured.');
   }
+  const from = cleanHeader(config.fromEmail) || getMailFrom();
+  if (!from) {
+    throw new Error('No sender address is configured for Resend.');
+  }
+  const replyTo = getReplyTo();
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -150,7 +159,7 @@ async function sendEmail(message: MailMessage): Promise<DeliveryResult> {
       from,
       to: message.to,
       reply_to: replyTo,
-      subject: mailOptions.subject,
+      subject: message.subject.replace(/[\r\n]/g, ' '),
       html: message.html,
       text: message.text,
     }),
@@ -162,6 +171,12 @@ async function sendEmail(message: MailMessage): Promise<DeliveryResult> {
 
   const result = await response.json() as { id?: string };
   return { provider: 'resend', providerId: result.id ?? null };
+}
+
+function canAttemptResendFallback(message: MailMessage): boolean {
+  return (message.preflightErrors?.length ?? 0) === 0
+    && message.to.length > 0
+    && message.to.every((recipient) => emailPattern.test(recipient));
 }
 
 async function createPendingNotificationLog(message: MailMessage): Promise<string | null> {
@@ -205,11 +220,46 @@ async function updateNotificationLog(
 function dispatchEmail(message: MailMessage): void {
   void (async () => {
     const logId = await createPendingNotificationLog(message);
-    let delivery: DeliveryResult;
+    const smtpWasConfigured = getSmtpMissingConfig().length === 0;
+    let delivery: DeliveryResult | null = null;
+    let deliveryError: unknown;
     try {
       delivery = await sendEmail(message);
     } catch (error) {
-      const errorMessage = sanitizeErrorMessage(error);
+      deliveryError = error;
+      if (
+        smtpWasConfigured
+        && canAttemptResendFallback(message)
+      ) {
+        if (config.resendApiKey?.trim()) {
+          console.warn('[rfq-mailer] SMTP delivery failed; attempting Resend fallback.', {
+            eventType: message.eventType,
+            recipients: maskedRecipients(message.to),
+            reason: sanitizeErrorMessage(error),
+          });
+          try {
+            delivery = await sendWithResend(message);
+            console.info('[rfq-mailer] Resend fallback accepted the email.', {
+              eventType: message.eventType,
+              providerId: delivery.providerId,
+              recipients: maskedRecipients(message.to),
+              replyTo: getReplyTo(),
+            });
+          } catch (fallbackError) {
+            deliveryError = new Error(
+              `SMTP delivery failed: ${sanitizeErrorMessage(error)}; Resend fallback failed: ${sanitizeErrorMessage(fallbackError)}`,
+            );
+          }
+        } else {
+          deliveryError = new Error(
+            `SMTP delivery failed: ${sanitizeErrorMessage(error)}; Resend fallback unavailable: RESEND_API_KEY is not configured.`,
+          );
+        }
+      }
+    }
+
+    if (!delivery) {
+      const errorMessage = sanitizeErrorMessage(deliveryError ?? new Error('Unknown email delivery failure.'));
       console.error('[rfq-mailer] Email delivery failed.', {
         eventType: message.eventType,
         recipients: maskedRecipients(message.to),
