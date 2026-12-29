@@ -19,6 +19,13 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false
+      # Gmail REST OAuth credentials (store actual secrets only in Render environment settings).
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
       # SMTP is the primary RFQ email provider; use a Gmail App Password for SMTP_PASS.
       - key: SMTP_HOST
         sync: false

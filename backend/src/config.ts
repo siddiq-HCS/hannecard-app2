@@ -14,6 +14,9 @@ export const config = {
   publicBaseUrl: process.env.PUBLIC_BASE_URL ?? 'http://localhost:4001',
   // RFQ mail uses SMTP first; Resend is an optional fallback when SMTP is incomplete.
   resendApiKey: process.env.RESEND_API_KEY,
+  gmailClientId: process.env.GMAIL_CLIENT_ID,
+  gmailClientSecret: process.env.GMAIL_CLIENT_SECRET,
+  gmailRefreshToken: process.env.GMAIL_REFRESH_TOKEN,
   managerEmail: process.env.MANAGER_EMAIL,
   fromEmail: process.env.FROM_EMAIL,
   smtpHost: process.env.SMTP_HOST,

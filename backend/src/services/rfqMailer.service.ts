@@ -15,7 +15,7 @@ type MailMessage = {
 };
 
 type DeliveryResult = {
-  provider: 'smtp' | 'resend';
+  provider: 'gmail-rest' | 'smtp' | 'resend';
   providerId: string | null;
 };
 
@@ -98,6 +98,100 @@ function getSmtpMissingConfig(): string[] {
   ].filter((value): value is string => value !== null);
 }
 
+function getGmailMissingConfig(): string[] {
+  return [
+    !config.gmailClientId?.trim() ? 'GMAIL_CLIENT_ID' : null,
+    !config.gmailClientSecret?.trim() ? 'GMAIL_CLIENT_SECRET' : null,
+    !config.gmailRefreshToken?.trim() ? 'GMAIL_REFRESH_TOKEN' : null,
+  ].filter((value): value is string => value !== null);
+}
+
+function encodeMimeHeader(value: string): string {
+  const cleanValue = value.replace(/[\r\n]/g, ' ');
+  return /^[\x00-\x7F]*$/.test(cleanValue)
+    ? cleanValue
+    : `=?UTF-8?B?${Buffer.from(cleanValue, 'utf8').toString('base64')}?=`;
+}
+
+function encodeMimeBody(value: string): string {
+  return Buffer.from(value, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').trimEnd();
+}
+
+function encodeBase64Url(value: string): string {
+  return Buffer.from(value, 'utf8').toString('base64url');
+}
+
+async function sendWithGmailRest(message: MailMessage): Promise<DeliveryResult> {
+  const clientId = config.gmailClientId?.trim();
+  const clientSecret = config.gmailClientSecret?.trim();
+  const refreshToken = config.gmailRefreshToken?.trim();
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error(`Gmail OAuth configuration incomplete (${getGmailMissingConfig().join(', ')}).`);
+  }
+
+  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!tokenResponse.ok) {
+    throw new Error(`Google OAuth token request returned HTTP ${tokenResponse.status} ${tokenResponse.statusText}.`);
+  }
+
+  const tokenResult = await tokenResponse.json() as { access_token?: string };
+  if (!tokenResult.access_token) {
+    throw new Error('Google OAuth token response did not include an access token.');
+  }
+
+  const boundary = `rfq-${createHash('sha256').update(message.idempotencyKey).digest('hex').slice(0, 32)}`;
+  const from = getMailFrom();
+  const replyTo = getReplyTo();
+  const subject = encodeMimeHeader(message.subject);
+  const rawMessage = [
+    ...(from ? [`From: ${from}`] : []),
+    `To: ${message.to.join(', ')}`,
+    `Reply-To: ${replyTo}`,
+    `Subject: ${subject}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeMimeBody(message.text),
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeMimeBody(message.html),
+    `--${boundary}--`,
+    '',
+  ].join('\r\n');
+
+  const sendResponse = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${tokenResult.access_token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ raw: encodeBase64Url(rawMessage) }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!sendResponse.ok) {
+    throw new Error(`Gmail API send returned HTTP ${sendResponse.status} ${sendResponse.statusText}.`);
+  }
+
+  const sendResult = await sendResponse.json() as { id?: string };
+  return { provider: 'gmail-rest', providerId: sendResult.id ?? null };
+}
+
 async function sendEmail(message: MailMessage): Promise<DeliveryResult> {
   const smtpMissingConfig = getSmtpMissingConfig();
   const from = getMailFrom();
@@ -109,6 +203,26 @@ async function sendEmail(message: MailMessage): Promise<DeliveryResult> {
     ...(invalidRecipients.length > 0 ? ['invalid_recipient_email'] : []),
   ];
   if (errors.length > 0) throw new Error(errors.join(', '));
+
+  let gmailError: unknown;
+  const gmailMissingConfig = getGmailMissingConfig();
+  if (gmailMissingConfig.length === 0) {
+    try {
+      return await sendWithGmailRest(message);
+    } catch (error) {
+      gmailError = error;
+      console.warn('[rfq-mailer] Gmail REST delivery failed; trying SMTP/Resend fallback.', {
+        eventType: message.eventType,
+        recipients: maskedRecipients(message.to),
+        reason: sanitizeErrorMessage(error),
+      });
+    }
+  } else {
+    console.info('[rfq-mailer] Gmail REST is not configured; using SMTP/Resend fallback.', {
+      eventType: message.eventType,
+      missing: gmailMissingConfig,
+    });
+  }
 
   const mailOptions = {
     from,
@@ -132,9 +246,21 @@ async function sendEmail(message: MailMessage): Promise<DeliveryResult> {
   }
 
   if (!config.resendApiKey?.trim()) {
-    throw new Error(`SMTP configuration incomplete (${smtpMissingConfig.join(', ')}) and RESEND_API_KEY is not configured.`);
+    const smtpError = `SMTP configuration incomplete (${smtpMissingConfig.join(', ')}) and RESEND_API_KEY is not configured.`;
+    throw new Error(gmailError
+      ? `Gmail REST delivery failed: ${sanitizeErrorMessage(gmailError)}; ${smtpError}`
+      : smtpError);
   }
-  return sendWithResend(message);
+  try {
+    return await sendWithResend(message);
+  } catch (resendError) {
+    if (gmailError) {
+      throw new Error(
+        `Gmail REST delivery failed: ${sanitizeErrorMessage(gmailError)}; Resend fallback failed: ${sanitizeErrorMessage(resendError)}`,
+      );
+    }
+    throw resendError;
+  }
 }
 
 async function sendWithResend(message: MailMessage): Promise<DeliveryResult> {
