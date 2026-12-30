@@ -74,38 +74,45 @@ export function Login() {
   }
 
   return (
-    <div style={{ maxWidth: 380, margin: '80px auto', background: 'rgba(30, 41, 59, 0.6)', backdropFilter: 'blur(16px)', border: '1px solid rgba(148, 163, 184, 0.1)', padding: 32, borderRadius: 12, textAlign: 'center' }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-        <LanguageSwitcher />
+    <div
+      className="min-h-screen bg-cover bg-center bg-no-repeat flex items-center justify-center px-4 py-8"
+      style={{
+        backgroundImage: 'linear-gradient(rgba(248, 250, 252, 0.24), rgba(248, 250, 252, 0.24)), url("/Gemini_Generated_Image_1eabdd3810bdc770.jpeg")',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 380, margin: 0, background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(226, 232, 240, 0.9)', boxShadow: '0 16px 40px rgba(15, 23, 42, 0.18)', padding: 32, borderRadius: 12, textAlign: 'center', color: '#0f172a' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+          <LanguageSwitcher />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+          <Logo size={78} column />
+        </div>
+        <p style={{ fontSize: 13, color: '#475569', marginTop: 0, marginBottom: 24 }}>{t('login.subtitle')}</p>
+        {busy && <p style={{ color: '#2563eb', margin: '0 0 8px' }}>{t('login.busy')}</p>}
+        <form onSubmit={(e) => void onSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder={t('login.email')} style={inputStyle} />
+          <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder={t('login.password')} style={inputStyle} />
+          {error && <p role="alert" aria-live="assertive" style={{ color: '#dc2626', margin: 0 }}>{error}</p>}
+          {repBlocked && (
+            <button
+              type="button"
+              onClick={() => {
+                window.location.replace('/mobile');
+              }}
+              style={{ ...buttonStyle, background: '#f59e0b', width: '100%' }}
+            >
+              {t('login.goToMobile')}
+            </button>
+          )}
+          <button type="submit" disabled={busy} style={{ ...buttonStyle, opacity: busy ? 0.6 : 1 }}>{t('login.submit')}</button>
+        </form>
+        <a
+          href="/customer/login"
+          style={{ display: 'inline-block', marginTop: 18, color: '#475569', fontSize: 13, textDecoration: 'underline', textUnderlineOffset: 3 }}
+        >
+          بوابة العملاء / Customer Portal
+        </a>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-        <Logo size={78} column />
-      </div>
-      <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 0, marginBottom: 24 }}>{t('login.subtitle')}</p>
-      {busy && <p style={{ color: '#2563eb', margin: '0 0 8px' }}>{t('login.busy')}</p>}
-      <form onSubmit={(e) => void onSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder={t('login.email')} style={inputStyle} />
-        <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder={t('login.password')} style={inputStyle} />
-        {error && <p role="alert" aria-live="assertive" style={{ color: '#dc2626', margin: 0 }}>{error}</p>}
-        {repBlocked && (
-          <button
-            type="button"
-            onClick={() => {
-              window.location.replace('/mobile');
-            }}
-            style={{ ...buttonStyle, background: '#f59e0b', width: '100%' }}
-          >
-            {t('login.goToMobile')}
-          </button>
-        )}
-        <button type="submit" disabled={busy} style={{ ...buttonStyle, opacity: busy ? 0.6 : 1 }}>{t('login.submit')}</button>
-      </form>
-      <a
-        href="/customer/login"
-        style={{ display: 'inline-block', marginTop: 18, color: '#94a3b8', fontSize: 13, textDecoration: 'underline', textUnderlineOffset: 3 }}
-      >
-        بوابة العملاء / Customer Portal
-      </a>
     </div>
   );
 }
