@@ -138,9 +138,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950">
+    <div className="admin-shell min-h-screen bg-slate-50">
       {/* Top Navbar */}
-      <nav className="sticky top-0 z-50 glass border-b border-slate-700/50">
+      <nav className="sticky top-0 z-50 glass border-b border-slate-200 shadow-sm">
         <div className="max-w-[1600px] mx-auto px-4 py-3 flex items-center gap-4">
           {/* Logo + Brand */}
           <div className="flex items-center gap-3 shrink-0">
@@ -159,8 +159,8 @@ function Shell({ children }: { children: React.ReactNode }) {
                   href={href}
                   className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all shrink-0 ${
                     active
-                      ? 'bg-amber-500/15 text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.1)]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                      ? 'bg-amber-50 text-amber-800 shadow-sm ring-1 ring-amber-200'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
                   <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
@@ -178,8 +178,8 @@ function Shell({ children }: { children: React.ReactNode }) {
                   href={href}
                   className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all shrink-0 ${
                     active
-                      ? 'bg-amber-500/15 text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.1)]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                      ? 'bg-amber-50 text-amber-800 shadow-sm ring-1 ring-amber-200'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
                   <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
@@ -198,8 +198,8 @@ function Shell({ children }: { children: React.ReactNode }) {
                     href={href}
                     className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all shrink-0 ${
                       active
-                        ? 'bg-amber-500/15 text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.1)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                        ? 'bg-amber-50 text-amber-800 shadow-sm ring-1 ring-amber-200'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
                     <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
@@ -214,11 +214,11 @@ function Shell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3 shrink-0">
             <LanguageSwitcher />
             {user && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/50 border border-slate-700/50">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200">
                 <div className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-xs font-bold text-slate-900">
                   {user.name?.charAt(0) || '?'}
                 </div>
-                <span className="text-sm text-slate-300 hidden md:block">{user.name}</span>
+                <span className="text-sm text-slate-700 hidden md:block">{user.name}</span>
               </div>
             )}
             <button
@@ -246,7 +246,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Page Content */}
-      <main className="max-w-[1600px] mx-auto px-4 py-6">
+      <main className="admin-content max-w-[1600px] mx-auto px-4 py-6">
         {children}
       </main>
     </div>

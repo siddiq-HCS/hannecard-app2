@@ -302,7 +302,7 @@ function printRfq(r: Rfq, t: T, lang: Lang) {
 function pricingChip(pricingStatus: string | undefined, t: T) {
   if (pricingStatus === 'APPROVED') {
     return (
-      <span style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.2)', padding: '2px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
+      <span style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac', padding: '2px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
         ✓ {t('rfq.approved')}
       </span>
     );
@@ -311,8 +311,9 @@ function pricingChip(pricingStatus: string | undefined, t: T) {
   return (
     <span
       style={{
-        background: priced ? 'rgba(245, 158, 11, 0.15)' : 'rgba(148, 163, 184, 0.1)',
-        color: priced ? '#f59e0b' : '#94a3b8',
+        background: priced ? '#fef3c7' : '#f1f5f9',
+        color: priced ? '#92400e' : '#475569',
+        border: `1px solid ${priced ? '#fcd34d' : '#cbd5e1'}`,
         padding: '2px 10px',
         borderRadius: 999,
         fontSize: 12,
@@ -430,7 +431,7 @@ function downloadRfqs(list: Rfq[], t: T, lang: Lang) {
   for (const r of list) {
     const items = (r.items ?? []).length ? r.items : [{ description: '—', quantity: '—', finishingType: '—', requiredWork: ['—'] as string[], workEnvironment: '—' }];
     const priceBreakdown = rfqPriceBreakdown(r.totalAmount ?? r.price);
-    for (const it of items) {
+    for (const it of items ?? []) {
       const finish = optLabel(t, 'rfqFinish', it.finishingType);
       const finishOther = it.finishingType === 'OTHERS' && it.finishingTypeOther ? ` (${it.finishingTypeOther})` : '';
       lines.push(
@@ -464,18 +465,6 @@ function downloadRfqs(list: Rfq[], t: T, lang: Lang) {
   a.download = `RFQs_${formatYmd(new Date())}.txt`;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-function distinctLabels(t: T, items: RfqItem[] | undefined, prefix: string, val: (i: RfqItem) => string | string[]) {
-  const set = new Set<string>();
-  for (const it of items ?? []) {
-    const raw = val(it);
-    const vals = Array.isArray(raw) ? raw : [raw];
-    for (const v of vals) {
-      if (v && v !== 'NORMAL') set.add(optLabel(t, prefix, v));
-    }
-  }
-  return [...set].join(' / ') || '—';
 }
 
 function createInitialForm() {
@@ -1017,7 +1006,7 @@ export function RFQs() {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             onClick={() => void load()}
-            style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: '#1e293b', color: '#fff', cursor: 'pointer', fontSize: 13 }}
+            style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#f1f5f9', color: '#334155', cursor: 'pointer', fontSize: 13 }}
           >
             ↻ {lang === 'ar' ? 'تحديث' : 'Refresh'}
           </button>
@@ -1045,7 +1034,7 @@ export function RFQs() {
           <button style={{ ...buttonStyle, background: '#7c3aed' }} onClick={() => void exportRfqs()} disabled={!sorted.length}>
             {t('rfq.download')}
           </button>
-          <button style={{ ...buttonStyle, background: '#1e293b' }} onClick={() => window.print()} disabled={!sorted.length}>
+          <button style={{ ...buttonStyle, background: '#e2e8f0', color: '#334155', border: '1px solid #cbd5e1' }} onClick={() => window.print()} disabled={!sorted.length}>
             {t('rfq.print')}
           </button>
         </div>
@@ -1096,7 +1085,7 @@ export function RFQs() {
               <td style={tdStyle}>{r.clientName}</td>
               <td style={tdStyle}>{r.user?.name ?? '—'}</td>
               <td style={tdStyle}>{locationChip(r.rollLocation, t)}</td>
-              <td style={tdStyle}><span style={timeChip}>{optLabel(t, 'rfqTime', r.requiredTime)}</span></td>
+              <td style={tdStyle}><span style={timeChip(r.requiredTime)}>{optLabel(t, 'rfqTime', r.requiredTime)}</span></td>
               <td style={tdStyle}>{optLabel(t, 'rfqPay', r.paymentTerms)}</td>
               <td style={tdStyle}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -1627,4 +1616,13 @@ const buttonStyle: React.CSSProperties = { padding: '8px 12px', borderRadius: 8,
 const thStyle: React.CSSProperties = { padding: '10px 12px', fontSize: 13, fontWeight: 600, textAlign: 'start' };
 const tdStyle: React.CSSProperties = { padding: '10px 12px', borderBottom: '1px solid #f1f5f9', fontSize: 14 };
 const rowStyle: React.CSSProperties = { cursor: 'pointer' };
-const timeChip: React.CSSProperties = { background: '#fef3c7', color: '#92400e', padding: '2px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600 };
+function timeChip(requiredTime: string | undefined): React.CSSProperties {
+  const colors = requiredTime === 'TOP_URGENT'
+    ? { background: '#fee2e2', color: '#991b1b', border: '1px solid #fecaca' }
+    : requiredTime === 'URGENT'
+      ? { background: '#ffedd5', color: '#9a3412', border: '1px solid #fed7aa' }
+      : requiredTime === 'NORMAL'
+        ? { background: '#dcfce7', color: '#166534', border: '1px solid #bbf7d0' }
+        : { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' };
+  return { ...colors, padding: '2px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' };
+}

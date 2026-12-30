@@ -1,15 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --page-bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
 }
 
 body {
   margin: 0;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--page-bg);
+  color: var(--text-primary);
   min-height: 100vh;
+}
+
+.admin-shell {
+  min-height: 100vh;
+  background: var(--page-bg);
+  color: var(--text-primary);
 }
 
 .unicode-bidi-isolate {
@@ -17,26 +29,27 @@ body {
   unicode-bidi: isolate;
 }
 
-/* ── Dark Glass Theme Globals ── */
+/* ── Light theme globals ── */
 table {
-  background: rgba(30, 41, 59, 0.5);
-  color: #e2e8f0;
+  background: var(--surface);
+  color: var(--text-primary);
+  border-color: var(--border);
 }
 thead tr {
-  background: rgba(15, 23, 42, 0.8);
+  background: var(--surface-muted);
 }
 th {
-  color: #f8fafc;
+  color: #1e293b;
 }
 td {
-  color: #e2e8f0;
-  border-color: rgba(148, 163, 184, 0.1);
+  color: #334155;
+  border-color: var(--border);
 }
 
 input, select, textarea {
-  background: rgba(15, 23, 42, 0.7) !important;
-  color: #e2e8f0 !important;
-  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border) !important;
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
   outline: none;
@@ -50,30 +63,26 @@ input::placeholder, textarea::placeholder {
   color: #64748b !important;
 }
 select option {
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #fff;
+  color: var(--text-primary);
 }
 
-/* ── Glassmorphism utility ── */
+/* ── Light surface utilities ── */
 .glass {
-  background: rgba(30, 41, 59, 0.6);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(148, 163, 184, 0.1);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border);
 }
 
 .glass-card {
-  background: rgba(30, 41, 59, 0.4);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.08);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 1rem;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .glass-card:hover {
-  border-color: rgba(245, 158, 11, 0.2);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3), 0 0 40px rgba(245, 158, 11, 0.05);
+  border-color: #cbd5e1;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
 }
 
 /* ── Gradient buttons ── */
@@ -93,13 +102,13 @@ select option {
   transform: translateY(-1px);
 }
 
-/* ── Dark glass inputs ── */
+/* ── Light inputs ── */
 .input-glass {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 0.75rem;
   padding: 0.625rem 1rem;
-  color: #e2e8f0;
+  color: var(--text-primary);
   outline: none;
   transition: all 0.2s;
 }
@@ -114,7 +123,71 @@ select option {
 /* ── Scrollbar ── */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+/* Keep legacy inline dark surfaces readable while pages migrate to theme tokens. */
+.admin-shell [style*="30, 41, 59"] {
+  background-color: #fff !important;
+  border-color: var(--border) !important;
+  color: var(--text-primary) !important;
+}
+.admin-shell [style*="15, 23, 42"] {
+  background-color: #f8fafc !important;
+  border-color: var(--border) !important;
+  color: var(--text-primary) !important;
+}
+.admin-shell [style*="226, 232, 240"],
+.admin-shell [style*="248, 250, 252"] {
+  color: var(--text-primary) !important;
+}
+.admin-shell [style*="148, 163, 184"],
+.admin-shell [style*="100, 116, 139"] {
+  color: var(--text-secondary) !important;
+}
+
+/* Lighten legacy Tailwind dark surfaces without affecting dark modal backdrops. */
+.admin-shell [class*="bg-slate-950"]:not([class*="/"]),
+.admin-shell [class*="bg-slate-900"]:not([class*="/"]),
+.admin-shell [class*="bg-slate-800"]:not([class*="/"]) {
+  background-color: #fff !important;
+  color: var(--text-primary) !important;
+}
+.admin-shell [class*="bg-slate-950/60"],
+.admin-shell [class*="bg-slate-900/70"],
+.admin-shell [class*="bg-slate-900/60"],
+.admin-shell [class*="bg-slate-800/70"],
+.admin-shell [class*="bg-slate-800/50"] {
+  background-color: #fff !important;
+  color: var(--text-primary) !important;
+}
+.admin-shell h1[class*="text-white"],
+.admin-shell h2[class*="text-white"],
+.admin-shell h3[class*="text-white"],
+.admin-shell h4[class*="text-white"] {
+  color: var(--text-primary) !important;
+}
+.admin-shell [class*="bg-slate-700"]:not([class*="/"]) {
+  background-color: #f1f5f9 !important;
+  color: var(--text-primary) !important;
+}
+.admin-shell [class*="text-slate-100"],
+.admin-shell [class*="text-slate-200"],
+.admin-shell [class*="text-slate-300"] {
+  color: #1e293b !important;
+}
+.admin-shell [class*="text-slate-400"],
+.admin-shell [class*="text-slate-500"] {
+  color: #64748b !important;
+}
+.admin-shell [class*="border-slate-700"],
+.admin-shell [class*="border-slate-600"],
+.admin-shell [class*="border-slate-500"] {
+  border-color: var(--border) !important;
+}
+.admin-shell [class*="hover:bg-slate-800"]:hover,
+.admin-shell [class*="hover:bg-slate-700"]:hover {
+  background-color: #f1f5f9 !important;
+}
 
 /* ── Print ── */
 @media print {

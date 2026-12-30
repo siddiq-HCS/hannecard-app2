@@ -3,7 +3,6 @@ import { api } from '../api/client';
 
 interface Attachment {
   id: string;
-  filePath: string;
 }
 
 const EMPTY_ATTACHMENTS: Attachment[] = [];
