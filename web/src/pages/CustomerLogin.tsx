@@ -155,7 +155,7 @@ export function CustomerLogin() {
 
       <section className="cl-brand" aria-label={isArabic ? 'عن هانيكارد السعودية' : 'About Hannecard Saudi'}>
         <div className="cl-brand-content">
-          <div className="cl-logo-frame"><img className="cl-logo" src="/logo.png" alt="هانيكارد السعودية | Hannecard Saudi - Your Roller Expert" /></div>
+          <div className="cl-logo-frame"><img className="cl-logo" src="/hannecard-logo.png" alt="هانيكارد السعودية | Hannecard Saudi - Your Roller Expert" /></div>
           <h1 className="cl-brand-heading">{copy.brandTitle}</h1>
           <p className="cl-brand-copy">{copy.brandCopy}</p>
           <ul className="cl-highlights">
@@ -185,7 +185,7 @@ export function CustomerLogin() {
       <section className="cl-form-side">
         <div className="cl-form-wrap">
           <div className="cl-form-top">
-            <div className="cl-mobile-brand"><img className="cl-mobile-logo" src="/logo.png" alt="" />HANNECARD SAUDI</div>
+            <div className="cl-mobile-brand"><img className="cl-mobile-logo" src="/hannecard-logo.png" alt="" />HANNECARD SAUDI</div>
             <div className="cl-language" role="group" aria-label={isArabic ? 'اختيار اللغة' : 'Choose language'}>
               <button type="button" aria-pressed={isArabic} onClick={() => setLang('ar')}>العربية</button>
               <button type="button" aria-pressed={!isArabic} onClick={() => setLang('en')}>EN</button>

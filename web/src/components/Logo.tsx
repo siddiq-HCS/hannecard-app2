@@ -1,7 +1,7 @@
 export function Logo({ className = '', size = 40, column = false }: { className?: string; size?: number; column?: boolean }) {
   return (
     <img
-      src="/logo-app.png"
+      src="/hannecard-logo.png"
       alt="Hannecard Saudi"
       draggable={false}
       className={`object-contain ${className}`}

@@ -174,7 +174,7 @@ export function CustomerRFQ() {
       <header className="crfq-header">
         <div className="crfq-header-inner">
           <div className="crfq-brand">
-            <img className="crfq-brand-logo" src="/logo-transparent.png" alt="Hannecard Saudi" />
+            <img className="crfq-brand-logo" src="/hannecard-logo.png" alt="Hannecard Saudi" />
             <h1 dir={lang === 'ar' ? 'rtl' : 'ltr'}>{t('customerRfq.title')}</h1>
           </div>
           <div className="crfq-header-actions">

@@ -278,7 +278,7 @@ function printRfq(r: Rfq, t: T, lang: Lang) {
 <body>
   <div class="header">
     <div class="hblock">
-      <img class="logo" src="${origin}/logo-hannecard.jpeg" alt="Hannecard">
+      <img class="logo" src="${origin}/hannecard-logo.png" alt="Hannecard">
       <div class="client-name">${r.clientName}</div>
     </div>
     <div class="hblock end">
