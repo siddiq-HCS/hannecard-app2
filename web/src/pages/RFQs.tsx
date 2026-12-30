@@ -525,7 +525,7 @@ function RfqDatePicker({ value, onChange, lang, label, clearable = false }: { va
 
   return (
     <>
-      <div className="flex w-full min-w-[150px] gap-1">
+      <div className="flex min-w-[150px] gap-1">
         <button
           type="button"
           onClick={() => setIsCalendarOpen(true)}
@@ -1614,7 +1614,7 @@ export function RFQs() {
 const inputStyle: React.CSSProperties = { padding: 8, borderRadius: 8 };
 const buttonStyle: React.CSSProperties = { padding: '8px 12px', borderRadius: 8, border: 'none', color: '#fff', cursor: 'pointer' };
 const thStyle: React.CSSProperties = { padding: '10px 12px', fontSize: 13, fontWeight: 600, textAlign: 'start' };
-const tdStyle: React.CSSProperties = { padding: '10px 12px', borderBottom: '1px solid #f1f5f9', fontSize: 14 };
+const tdStyle: React.CSSProperties = { padding: '10px 12px', fontSize: 14 };
 const rowStyle: React.CSSProperties = { cursor: 'pointer' };
 function timeChip(requiredTime: string | undefined): React.CSSProperties {
   const colors = requiredTime === 'TOP_URGENT'

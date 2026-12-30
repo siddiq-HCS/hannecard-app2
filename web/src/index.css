@@ -46,6 +46,35 @@ td {
   border-color: var(--border);
 }
 
+.admin-shell thead tr {
+  background: #f1f5f9 !important;
+}
+.admin-shell thead th {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-bottom: 1.5px solid #0f172a !important;
+  border-inline-end: 1px solid rgba(15, 23, 42, 0.18);
+}
+.admin-shell thead th:last-child {
+  border-inline-end: 0;
+}
+.admin-shell tbody tr {
+  background: #fff !important;
+  border-bottom: 1px solid #0f172a !important;
+}
+.admin-shell tbody tr > td {
+  background: #fff !important;
+  border-bottom: 1px solid #0f172a !important;
+  border-inline-end: 1px solid rgba(15, 23, 42, 0.18);
+}
+.admin-shell tbody tr > td:last-child {
+  border-inline-end: 0;
+}
+.admin-shell tbody tr:hover,
+.admin-shell tbody tr:hover > td {
+  background: #f8fafc !important;
+}
+
 input, select, textarea {
   background: var(--surface) !important;
   color: var(--text-primary) !important;
