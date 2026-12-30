@@ -1504,10 +1504,11 @@ export function useI18n() {
   return useContext(Ctx);
 }
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ variant = 'default' }: { variant?: 'default' | 'light' }) {
   const { lang, setLang } = useI18n();
+  const isLight = variant === 'light';
   return (
-    <div style={{ display: 'flex', gap: 4, alignItems: 'center', background: 'rgba(255,255,255,0.15)', borderRadius: 8, padding: 3 }}>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center', background: isLight ? '#e2e8f0' : 'rgba(255,255,255,0.15)', borderRadius: 8, padding: 3 }}>
       {(['ar', 'en'] as Lang[]).map((l) => (
         <button
           key={l}
@@ -1515,12 +1516,12 @@ export function LanguageSwitcher() {
           style={{
             padding: '4px 10px',
             borderRadius: 6,
-            border: 'none',
+            border: isLight ? '1px solid #cbd5e1' : 'none',
             cursor: 'pointer',
             fontSize: 12,
             fontWeight: 600,
-            background: lang === l ? '#fff' : 'transparent',
-            color: lang === l ? '#1e293b' : '#fff',
+            background: isLight ? (lang === l ? '#1e293b' : '#fff') : (lang === l ? '#fff' : 'transparent'),
+            color: isLight ? (lang === l ? '#fff' : '#334155') : (lang === l ? '#1e293b' : '#fff'),
           }}
         >
           {l === 'ar' ? 'العربية' : 'EN'}

@@ -77,12 +77,12 @@ export function Login() {
     <div
       className="min-h-screen bg-cover bg-center bg-no-repeat flex items-center justify-center px-4 py-8"
       style={{
-        backgroundImage: 'linear-gradient(rgba(248, 250, 252, 0.24), rgba(248, 250, 252, 0.24)), url("/Gemini_Generated_Image_1eabdd3810bdc770.jpeg")',
+        backgroundImage: 'linear-gradient(rgba(248, 250, 252, 0.24), rgba(248, 250, 252, 0.24)), url("/Gemini_Generated_Image_8ed435ff56636d1d.jpeg")',
       }}
     >
       <div style={{ width: '100%', maxWidth: 380, margin: 0, background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(226, 232, 240, 0.9)', boxShadow: '0 16px 40px rgba(15, 23, 42, 0.18)', padding: 32, borderRadius: 12, textAlign: 'center', color: '#0f172a' }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-          <LanguageSwitcher />
+          <LanguageSwitcher variant="light" />
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
           <Logo size={78} column />
